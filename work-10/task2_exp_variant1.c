@@ -8,8 +8,8 @@
    Контроль: x = 0 -> 1;
    x = 1, N = 5 -> 0.375; exp(-1) = 0.3678794412;
    x = -1 -> exp(1) = 2.7182818285. */
-double exp_n(double x, int n);
-double exp_eps(double x, double eps);
+int exp_n(double x, int n, double *result);
+int exp_eps(double x, double eps, double *result);
 
 int main(void)
 {
@@ -27,10 +27,12 @@ int main(void)
     }
 
     standard = exp(-x);
-    fixed = exp_n(x, n);
-    accurate = exp_eps(x, eps);
-    if (!isfinite(standard) || !isfinite(fixed) || !isfinite(accurate)) {
-        printf("Ошибка: при вычислении ряда произошло переполнение.\n");
+    if (!isfinite(standard)) {
+        printf("Ошибка: переполнение при вычислении.\n");
+        return 1;
+    }
+    if (!exp_n(x, n, &fixed) || !exp_eps(x, eps, &accurate)) {
+        printf("Ошибка: при вычислении ряда возникло переполнение или превышен лимит итераций.\n");
         return 1;
     }
 
@@ -45,7 +47,7 @@ int main(void)
     return 0;
 }
 
-double exp_n(double x, int n)
+int exp_n(double x, int n, double *result)
 {
     int k;
     double term = 1.0;
@@ -55,14 +57,15 @@ double exp_n(double x, int n)
         term *= -x / k;
         sum += term;
         if (!isfinite(term) || !isfinite(sum)) {
-            return NAN;
+            return 0;
         }
     }
 
-    return sum;
+    *result = sum;
+    return 1;
 }
 
-double exp_eps(double x, double eps)
+int exp_eps(double x, double eps, double *result)
 {
     int k = 1;
     double term = 1.0;
@@ -72,10 +75,11 @@ double exp_eps(double x, double eps)
         term *= -x / k;
         sum += term;
         if (!isfinite(term) || !isfinite(sum) || k >= 10000) {
-            return NAN;
+            return 0;
         }
         k++;
     }
 
-    return sum;
+    *result = sum;
+    return 1;
 }
