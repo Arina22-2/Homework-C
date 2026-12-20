@@ -12,6 +12,17 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#ifdef __TINYC__
+/* В заголовках Tiny C Compiler эта функция может отсутствовать. */
+__declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int, unsigned long,
+    const char *, int, wchar_t *, int);
+#ifndef CP_UTF8
+#define CP_UTF8 65001
+#endif
+#ifndef MB_ERR_INVALID_CHARS
+#define MB_ERR_INVALID_CHARS 8
+#endif
+#endif
 #endif
 
 /* Формулы варианта 29.
@@ -299,6 +310,19 @@ void clear_input(void)
     while ((ch = getchar()) != '\n' && ch != EOF) { }
 }
 
+/* Имена файлов вводятся в UTF-8. */
+FILE *open_text_file(const char *path, int write_mode)
+{
+#ifdef _WIN32
+    wchar_t wide_path[256];
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1,
+                             wide_path, 256)) return NULL;
+    return _wfopen(wide_path, write_mode ? L"w" : L"r");
+#else
+    return fopen(path, write_mode ? "w" : "r");
+#endif
+}
+
 int read_function(void)
 {
     int number;
@@ -381,7 +405,7 @@ void options_menu(double a, double b)
         if (!number) { printf("Неверный номер функции.\n"); return; }
         printf("Имя входного файла без пробелов: ");
         if (scanf("%255s", path) != 1) return;
-        file = fopen(path, "r");
+        file = open_text_file(path, 0);
         if (!file) { printf("Не удалось открыть файл.\n"); return; }
         count = 0;
         while ((status = fscanf(file, "%lf", &value)) == 1) {
@@ -402,7 +426,7 @@ void options_menu(double a, double b)
     if (mode == 2) {
         printf("Имя выходного файла без пробелов (существующий файл будет перезаписан): ");
         if (scanf("%255s", path) != 1) return;
-        file = fopen(path, "w");
+        file = open_text_file(path, 1);
         if (!file) { printf("Не удалось открыть файл для записи.\n"); return; }
         fprintf(file, "x\tF%d(x)\n", saved_function);
         for (i = 0; i < saved_count; i++) {
